@@ -16,6 +16,9 @@ class Location:
     def get_pos(self, positions: dict[str, tuple[int, int]]) -> tuple[int, int]:
         return self.pos
 
+    def reverse(self) -> list["AnyLocation"]:
+        return []
+
 
 @dataclass
 class RelativeLocation:
@@ -32,11 +35,16 @@ class RelativeLocation:
         dx, dy = self.offset
         return x + dx, y + dy
 
+    def reverse(self) -> list["AnyLocation"]:
+        dx, dy = self.offset
+        return [RelativeLocation(self.src, self.id, (-dx, -dy))]
+
 
 @dataclass
 class BetweenLocation:
     id: str
     between: tuple[str, str]
+    inverse: bool = False
 
     @property
     def deps(self) -> set[str]:
@@ -45,7 +53,17 @@ class BetweenLocation:
     def get_pos(self, positions: dict[str, tuple[int, int]]) -> tuple[int, int]:
         x1, y1 = positions[self.between[0]]
         x2, y2 = positions[self.between[1]]
-        return (x1 + x2) // 2, (y1 + y2) // 2
+        if self.inverse:
+            return x2 + (x2 - x1), y2 + (y2 - y1)
+        else:
+            return (x1 + x2) // 2, (y1 + y2) // 2
+
+    def reverse(self) -> list["AnyLocation"]:
+        a, b = self.between
+        return [
+            BetweenLocation(dest, (src, self.id), inverse=True)
+            for src, dest in [(a, b), (b, a)]
+        ]
 
 
 type AnyLocation = Location | RelativeLocation | BetweenLocation
@@ -62,32 +80,32 @@ def get_element(line: str) -> AnyLocation:
         raise ValueError(line)
 
 
-def get_pos(name: str, locations: list[AnyLocation]) -> tuple[int, int]:
-    locs = {loc.id: loc for loc in locations}
+def calc_values(locations: list[AnyLocation]) -> dict[str, tuple[int, int]]:
+    locs = list(locations)
+    for loc in locations:
+        locs.extend(loc.reverse())
 
-    found_deps = set[str]()
-    exploring_deps = {name}
-    while exploring_deps:
-        n = exploring_deps.pop()
-        if n in found_deps:
-            continue
-        found_deps.add(n)
-        exploring_deps.update(locs[n].deps)
+    names = set(loc.id for loc in locs)
 
     known: dict[str, tuple[int, int]] = {}
-    while len(known) < len(found_deps):
+    while len(known) < len(names):
         any_step = False
-        for n in found_deps - set(known):
-            if locs[n].deps <= set(known):
-                any_step = True
-                known[n] = locs[n].get_pos(known)
+        for n in names - set(known):
+            nlocs = [loc for loc in locs if loc.id == n]
+            for loc in nlocs:
+                if loc.deps <= set(known):
+                    any_step = True
+                    known[n] = loc.get_pos(known)
+                    break
         if not any_step:
-            raise RuntimeError
+            break
 
-    return known[name]
+    return known
 
 
 if __name__ == "__main__":
     PUZZLE_INPUT = puzzle_input()
     LOCATIONS = list(map(get_element, PUZZLE_INPUT.splitlines()))
-    print("Part 1:", ",".join(map(str, get_pos("SHOVEL", LOCATIONS))))
+    positions = calc_values(LOCATIONS)
+    print("Part 1:", ",".join(map(str, positions["SHOVEL"])))
+    # print("Part 2:", ",".join(map(str, positions["X"])))
