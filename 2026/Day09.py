@@ -33,27 +33,30 @@ class Grid:
     def pprint(self) -> None:
         print("\n".join("".join(row) for row in self.grid))
 
+    def _possible_directions(self, x: int, y: int) -> set[tuple[int, int]]:
+        return {
+            (dx, dy)
+            for dx, dy in NEIGHBOURS
+            if 0 <= x + dx < len(self.grid[0])
+            and 0 <= y + dy < len(self.grid)
+            and (-dx, -dy) in TRACES[self.grid[y + dy][x + dx]]
+        }
+
+    def _required_directions(self, x: int, y: int) -> set[tuple[int, int]]:
+        return {
+            (dx, dy)
+            for dx, dy in self._possible_directions(x, y)
+            if self.grid[y + dy][x + dx] != "."
+        }
+
     def update_step(self) -> bool:
         any_update = False
         for y, row in enumerate(self.grid):
             for x, cell in enumerate(row):
                 if cell != ".":
                     continue
-                neighbours = {
-                    (dx, dy)
-                    for dx, dy in NEIGHBOURS
-                    if 0 <= x + dx < len(self.grid[0])
-                    and 0 <= y + dy < len(self.grid)
-                    and (-dx, -dy) in TRACES[self.grid[y + dy][x + dx]]
-                }
-                assigned_neighbours = {
-                    (dx, dy)
-                    for dx, dy in NEIGHBOURS
-                    if 0 <= x + dx < len(self.grid[0])
-                    and 0 <= y + dy < len(self.grid)
-                    and self.grid[y + dy][x + dx] != "."
-                    and (-dx, -dy) in TRACES[self.grid[y + dy][x + dx]]
-                }
+                neighbours = self._possible_directions(x, y)
+                assigned_neighbours = self._required_directions(x, y)
                 for n in (neighbours, assigned_neighbours):
                     if len(n) == 2:
                         self.grid[y][x] = REVERSE_TRACES[frozenset(n)]
@@ -68,7 +71,7 @@ class Grid:
     def is_complete(self) -> bool:
         return not any("." in row for row in self.grid)
 
-    def print_time(self) -> int:
+    def get_time(self) -> int:
         total = 0
         for y, row in enumerate(self.grid):
             y_score = y
@@ -83,4 +86,4 @@ if __name__ == "__main__":
     PUZZLE_INPUT = puzzle_input()
     GRID = Grid(list(map(list, PUZZLE_INPUT.splitlines())))
     GRID.update()
-    print("Part 1:", GRID.print_time())
+    print("Part 1:", GRID.get_time())
