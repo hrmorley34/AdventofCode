@@ -15,7 +15,11 @@ class DijkstraState:
 
     @property
     def score(self) -> float:
-        return self.moves + self.map.crow_distance
+        return self.moves + self.map.mean_crow_distance
+
+    @property
+    def solved(self) -> bool:
+        return self.map.solved
 
 
 @dataclass(unsafe_hash=True, repr=False)
@@ -85,11 +89,11 @@ class SingleMap:
             available_robots -= region
 
     @property
-    def crow_distance(self) -> float:
+    def mean_crow_distance(self) -> float:
         return sum(
             min(sqrt((rx - sx) ** 2 + (ry - sy) ** 2) for sx, sy in self.shelters)
             for rx, ry in self.robots
-        )
+        ) / len(self.robots)
 
     @property
     def solved(self) -> bool:
@@ -103,10 +107,11 @@ class SingleMap:
     def shelter_robots(self) -> int:
         seen_maps = set[SingleMap]()
         states = [DijkstraState(self, 0)]
+        del self
         while True:
             states.sort(key=lambda s: s.score)
             state = states.pop(0)
-            if state.map.solved:
+            if state.solved:
                 return state.moves
             if state.map in seen_maps:
                 continue
